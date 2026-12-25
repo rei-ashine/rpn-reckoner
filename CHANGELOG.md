@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.2.1 (2026-12-25)
 
 - Command line: closing the output early (for example `| head -1`) now ends the program quietly.
   Previously it panicked, or printed `Error: Os { ... kind: BrokenPipe ... }`.
