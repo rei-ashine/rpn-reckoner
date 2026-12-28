@@ -20,6 +20,19 @@ either the evaluated value as a float or an `rpn_reckoner::Error`.
   `inf` or `nan` as input, division by zero, and overflow are errors.
 - Factorial is defined only for non-negative integers (`2.5 !` is an error).
 
+To find out where an expression failed, use `rpn_reckoner::eval_located`.
+It gives the same results, and its error also has the byte range of the token that failed:
+
+```rust
+fn main() {
+    let expression = "1 2 + 0 / 5 *";
+    if let Err(located) = rpn_reckoner::eval_located(expression) {
+        println!("{}", located); // -> Result of operator '/' is not a finite number
+        println!("{:?}", located.span); // -> Some(8..9)
+    }
+}
+```
+
 Version 2.0.0 changed the error type and these rules.
 See [CHANGELOG.md](./CHANGELOG.md) for details and migration notes.
 

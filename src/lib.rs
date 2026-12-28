@@ -1,8 +1,9 @@
 //! # RPN-Reckoner
 //!
 //! Evaluates Reverse Polish Notation (RPN) expressions such as `"3 4 + 2 *"`.
-//! The whole library is one function, [`eval`], which returns the value as an `f64`
-//! or an [`Error`]. See [`eval`] for the operators and number syntax.
+//! [`eval`] returns the value as an `f64` or an [`Error`];
+//! see it for the operators and number syntax.
+//! [`eval_located`] does the same and also reports which token failed.
 //!
 //! The package also installs the `rpn-reckoner` command, an interactive calculator.
 //! # Example1
@@ -45,7 +46,7 @@
 mod error;
 mod operation;
 
-pub use error::Error;
+pub use error::{Error, LocatedError};
 
 /// Evaluates an RPN expression and returns its value.
 ///
@@ -77,59 +78,100 @@ pub use error::Error;
 /// - no value is left on the stack: [`Error::NoResult`]
 /// - more than one value is left on the stack: [`Error::TooManyValues`]
 pub fn eval(expression: &str) -> Result<f64, Error> {
+    eval_located(expression).map_err(Error::from)
+}
+
+/// Evaluates an RPN expression like [`eval`], and also reports where an error occurred.
+///
+/// The results and errors are the same as those of [`eval`].
+/// [`LocatedError::span`] is the byte range of the token that failed.
+///
+/// ```
+/// let expression = "1 2 + 0 / 5 *";
+/// let error = rpn_reckoner::eval_located(expression).unwrap_err();
+///
+/// let span = error.span.unwrap();
+/// assert_eq!(span, 8..9);
+/// assert_eq!(&expression[span], "/");
+/// assert_eq!(error.error, rpn_reckoner::eval(expression).unwrap_err());
+/// ```
+///
+/// # Errors
+///
+/// Returns a [`LocatedError`] in the same cases as [`eval`].
+pub fn eval_located(expression: &str) -> Result<f64, LocatedError> {
     let mut stack: Vec<f64> = Vec::new();
 
     // Separate tokens with white space
     for token in expression.split_whitespace() {
-        // Push values onto the stack
-        if let Ok(value) = token.parse::<f64>() {
-            if !value.is_finite() {
-                return Err(Error::NonFiniteNumber(token.to_string()));
+        apply(token, &mut stack).map_err(|error| {
+            // `token` is a slice of `expression`, so this is its byte offset
+            let start = token.as_ptr().addr() - expression.as_ptr().addr();
+            LocatedError {
+                error,
+                span: Some(start..start + token.len()),
             }
-            stack.push(value);
-            continue;
-        }
-
-        // Push calculation results onto the stack
-        if let Some(operator) = operation::unary_operator(token) {
-            // Unary Operator (sqrt, abs, neg)
-            let Some(value) = stack.pop() else {
-                return Err(Error::NotEnoughOperands {
-                    operator: token.to_string(),
-                });
-            };
-            stack.push(finite(operator(value), token)?);
-        } else if token == "!" {
-            // Unary Operator (Factorial)
-            let Some(value) = stack.pop() else {
-                return Err(Error::NotEnoughOperands {
-                    operator: token.to_string(),
-                });
-            };
-            let Some(result) = operation::factorial(value) else {
-                return Err(Error::InvalidFactorialOperand(value));
-            };
-            stack.push(finite(result, token)?);
-        } else {
-            // Binary Operator
-            let Some(operator) = operation::binary_operator(token) else {
-                return Err(Error::InvalidToken(token.to_string()));
-            };
-            let (Some(right), Some(left)) = (stack.pop(), stack.pop()) else {
-                return Err(Error::NotEnoughOperands {
-                    operator: token.to_string(),
-                });
-            };
-            stack.push(finite(operator(left, right), token)?);
-        }
+        })?;
     }
 
     // Exactly one value must remain on the stack
     match stack.as_slice() {
-        [] => Err(Error::NoResult),
         [value] => Ok(*value),
-        _ => Err(Error::TooManyValues),
+        rest => Err(LocatedError {
+            error: if rest.is_empty() {
+                Error::NoResult
+            } else {
+                Error::TooManyValues
+            },
+            span: None,
+        }),
     }
+}
+
+/// Pushes a number onto the stack, or replaces the operands of an operator with its result
+fn apply(token: &str, stack: &mut Vec<f64>) -> Result<(), Error> {
+    // Push values onto the stack
+    if let Ok(value) = token.parse::<f64>() {
+        if !value.is_finite() {
+            return Err(Error::NonFiniteNumber(token.to_string()));
+        }
+        stack.push(value);
+        return Ok(());
+    }
+
+    // Push calculation results onto the stack
+    if let Some(operator) = operation::unary_operator(token) {
+        // Unary Operator (sqrt, abs, neg)
+        let Some(value) = stack.pop() else {
+            return Err(Error::NotEnoughOperands {
+                operator: token.to_string(),
+            });
+        };
+        stack.push(finite(operator(value), token)?);
+    } else if token == "!" {
+        // Unary Operator (Factorial)
+        let Some(value) = stack.pop() else {
+            return Err(Error::NotEnoughOperands {
+                operator: token.to_string(),
+            });
+        };
+        let Some(result) = operation::factorial(value) else {
+            return Err(Error::InvalidFactorialOperand(value));
+        };
+        stack.push(finite(result, token)?);
+    } else {
+        // Binary Operator
+        let Some(operator) = operation::binary_operator(token) else {
+            return Err(Error::InvalidToken(token.to_string()));
+        };
+        let (Some(right), Some(left)) = (stack.pop(), stack.pop()) else {
+            return Err(Error::NotEnoughOperands {
+                operator: token.to_string(),
+            });
+        };
+        stack.push(finite(operator(left, right), token)?);
+    }
+    Ok(())
 }
 
 /// Returns `value` if it is finite, otherwise an error naming the operator that produced it

@@ -1,4 +1,4 @@
-use crate::{Error, eval};
+use crate::{Error, eval, eval_located};
 
 #[test]
 fn test_binary_operators() {
@@ -174,6 +174,35 @@ fn test_error_messages() {
     );
 }
 
+#[test]
+fn test_error_location() {
+    for (expression, failed) in [
+        ("1 2 x", Some((4, "x"))),
+        ("+", Some((0, "+"))),
+        ("1 sqrt +", Some((7, "+"))),
+        ("inf 1 +", Some((0, "inf"))),
+        ("1 0 / 2 /", Some((4, "/"))),
+        ("2.5 !", Some((4, "!"))),
+        ("4 neg sqrt", Some((6, "sqrt"))),
+        // The first of two equal tokens fails here, the second one below
+        ("0 0 / 1 /", Some((4, "/"))),
+        ("1 1 / 0 /", Some((8, "/"))),
+        // Offsets count bytes: U+3000 takes 3, and `\u{e9}` takes 2
+        ("  1\t2\n\u{3000}\u{e9}", Some((9, "\u{e9}"))),
+        ("", None),
+        ("1 2", None),
+    ] {
+        let located = eval_located(expression).unwrap_err();
+        let found = located
+            .span
+            .clone()
+            .map(|span| (span.start, &expression[span]));
+        assert_eq!(found, failed, "{expression:?}");
+        assert_eq!(located.to_string(), located.error.to_string());
+    }
+    assert_eq!(eval_located("1 2 +"), Ok(3.0));
+}
+
 fn not_enough_operands(operator: &str) -> Error {
     Error::NotEnoughOperands {
         operator: operator.to_string(),
@@ -211,6 +240,16 @@ fn test_random_expressions() {
             .map(|_| TOKENS[next(TOKENS.len())])
             .collect::<Vec<_>>()
             .join(SEPARATORS[next(SEPARATORS.len())]);
+
+        let located = eval_located(&expression);
+        if let Err(error) = &located {
+            let whole = matches!(error.error, Error::NoResult | Error::TooManyValues);
+            assert_eq!(error.span.is_none(), whole, "{expression:?}");
+            if let Some(span) = error.span.clone() {
+                assert!(TOKENS.contains(&&expression[span]), "{expression:?}");
+            }
+        }
+        assert_eq!(located.map_err(Error::from), eval(&expression));
 
         match eval(&expression) {
             Ok(value) => assert!(value.is_finite(), "{expression:?} => {value}"),

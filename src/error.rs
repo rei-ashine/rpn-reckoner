@@ -1,4 +1,5 @@
 use std::fmt;
+use std::ops::Range;
 
 /// An error returned by [`eval`](crate::eval).
 ///
@@ -51,3 +52,32 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+/// An error returned by [`eval_located`](crate::eval_located): an [`Error`] and its position.
+///
+/// The [`Display`](fmt::Display) output is that of the [`Error`], without the position.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct LocatedError {
+    /// What went wrong.
+    pub error: Error,
+    /// The byte range, in the expression, of the token that failed.
+    ///
+    /// `None` if the error belongs to the expression as a whole:
+    /// [`Error::NoResult`] and [`Error::TooManyValues`].
+    pub span: Option<Range<usize>>,
+}
+
+impl fmt::Display for LocatedError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.error.fmt(f)
+    }
+}
+
+impl std::error::Error for LocatedError {}
+
+impl From<LocatedError> for Error {
+    fn from(located: LocatedError) -> Self {
+        located.error
+    }
+}
