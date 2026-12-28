@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.3.0 (2026-12-28)
 
 - Added `eval_located`, which works like `eval` but returns a `LocatedError` with the byte range
   of the token that failed. `eval` and `Error` keep their types, so existing code is not affected.
