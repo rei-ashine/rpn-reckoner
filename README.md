@@ -82,7 +82,7 @@ cd rpn-reckoner
 cargo run
 ```
 
-Type `q`, `quit` or `exit` (or press Ctrl-D) to leave.
+Type `q`, `quit` or `exit` (or press Ctrl-D; on Windows, Ctrl-Z and Enter) to leave.
 Run `rpn-reckoner --help` for the options, or `rpn-reckoner --version` for the version.
 
 An example session (the start-up banner is omitted):
@@ -133,7 +133,8 @@ If the output is closed early (for example by `| head -1`), the program stops qu
 ## Development
 
 CI runs the checks below on every pull request.
-The Test job runs on stable and on the MSRV (`rust-version` in `Cargo.toml`).
+The Test job runs on stable and on the MSRV (`rust-version` in `Cargo.toml`),
+and on stable on macOS and Windows.
 The Lint job (rustfmt, Clippy, rustdoc) uses a pinned Rust toolchain,
 set only by `RUST_LINT_TOOLCHAIN` in `.github/workflows/ci.yml`.
 The commands read both versions from those files, so they always match CI.
