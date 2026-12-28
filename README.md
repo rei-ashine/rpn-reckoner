@@ -215,7 +215,7 @@ that `CHANGELOG.md` has an entry for it, and that the tagged commit is on `main`
 It then runs the tests and `cargo publish --dry-run`,
 and only then requests a short-lived token and publishes.
 The binaries for each platform are built first, by `.github/workflows/binaries.yml`;
-if one fails to build, nothing is published.
+if one fails to build, nothing is published, and the failed jobs can be re-run from the Actions tab.
 After the crate is published, the last job creates a GitHub release for the tag,
 using the version's `CHANGELOG.md` entry as the release notes, and attaches the binaries.
 

@@ -18,19 +18,21 @@ env:
 
 jobs:
   build:
-    name: Build (${{ matrix.target }})
+    name: Build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        # The first target is the runner's own, and its binary is run as a check
         include:
           # musl binaries are static, so they run on any Linux distribution
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
-          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
-          - { os: macos-latest, target: aarch64-apple-darwin }
-          # Cross-compiled on an Apple silicon runner, so it is not run here
-          - { os: macos-latest, target: x86_64-apple-darwin, cross: true }
-          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+          - { os: ubuntu-latest, targets: x86_64-unknown-linux-musl }
+          - { os: ubuntu-24.04-arm, targets: aarch64-unknown-linux-musl }
+          # One job for both, because macOS runners can be scarce
+          - { os: macos-latest, targets: aarch64-apple-darwin x86_64-apple-darwin }
+          - { os: windows-latest, targets: x86_64-pc-windows-msvc }
+    env:
+      TARGETS: ${{ matrix.targets }}
     defaults:
       run:
         shell: bash
@@ -38,21 +40,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
-      - run: bash .github/scripts/package-binary.sh ${{ matrix.target }}
-      - name: Run the packaged binary
-        if: ${{ !matrix.cross }}
+      - run: rustup toolchain install stable --profile minimal
+      - name: Build and pack
         run: |
+          for target in $TARGETS; do
+            rustup target add --toolchain stable "$target"
+            bash .github/scripts/package-binary.sh "$target"
+          done
+      - name: Run the packed binary
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
+          name="rpn-reckoner-v$version-${TARGETS%% *}"
           cd "$RUNNER_TEMP"
-          case "${{ matrix.target }}" in
-            *-windows-*) 7z x -bso0 "$GITHUB_WORKSPACE"/dist/*.zip ;;
-            *) tar -xzf "$GITHUB_WORKSPACE"/dist/*.tar.gz ;;
+          case "$name" in
+            *-windows-*) 7z x -bso0 "$GITHUB_WORKSPACE/dist/$name.zip" ;;
+            *) tar -xzf "$GITHUB_WORKSPACE/dist/$name.tar.gz" ;;
           esac
-          version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$GITHUB_WORKSPACE/Cargo.toml" | head -n 1)
-          test "$(rpn-reckoner-v*/rpn-reckoner --version)" = "rpn-reckoner $version"
-          test "$(rpn-reckoner-v*/rpn-reckoner '3 4 *')" = 12
+          test "$("$name/rpn-reckoner" --version)" = "rpn-reckoner $version"
+          test "$("$name/rpn-reckoner" '3 4 *')" = 12
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: binary-${{ matrix.target }}
+          name: binary-${{ matrix.os }}
           path: dist/*
           if-no-files-found: error
