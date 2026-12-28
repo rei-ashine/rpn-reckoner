@@ -20,6 +20,19 @@ either the evaluated value as a float or an `rpn_reckoner::Error`.
   `inf` or `nan` as input, division by zero, and overflow are errors.
 - Factorial is defined only for non-negative integers (`2.5 !` is an error).
 
+To find out where an expression failed, use `rpn_reckoner::eval_located`.
+It gives the same results, and its error also has the byte range of the token that failed:
+
+```rust
+fn main() {
+    let expression = "1 2 + 0 / 5 *";
+    if let Err(located) = rpn_reckoner::eval_located(expression) {
+        println!("{}", located); // -> Result of operator '/' is not a finite number
+        println!("{:?}", located.span); // -> Some(8..9)
+    }
+}
+```
+
 Version 2.0.0 changed the error type and these rules.
 See [CHANGELOG.md](./CHANGELOG.md) for details and migration notes.
 
@@ -74,6 +87,19 @@ cargo install rpn-reckoner
 rpn-reckoner
 ```
 
+Without Rust, download a prebuilt binary from the
+[releases page](https://github.com/rei-ashine/rpn-reckoner/releases) (from the first release after 2.2.1),
+unpack it, and put `rpn-reckoner` in a directory on your `PATH`:
+
+| System | File name ends with |
+|---|---|
+| Linux (x86-64 / Arm) | `x86_64-unknown-linux-musl.tar.gz` / `aarch64-unknown-linux-musl.tar.gz` |
+| macOS (Apple silicon / Intel) | `aarch64-apple-darwin.tar.gz` / `x86_64-apple-darwin.tar.gz` |
+| Windows (x86-64) | `x86_64-pc-windows-msvc.zip` |
+
+`SHA256SUMS` lists the checksums. The binaries are not signed, so macOS may refuse to open one
+downloaded with a browser; `xattr -d com.apple.quarantine rpn-reckoner` allows it.
+
 Alternatively, clone this repository and run the command `cargo run` in the terminal.
 
 ```bash
@@ -82,7 +108,7 @@ cd rpn-reckoner
 cargo run
 ```
 
-Type `q`, `quit` or `exit` (or press Ctrl-D) to leave.
+Type `q`, `quit` or `exit` (or press Ctrl-D; on Windows, Ctrl-Z and Enter) to leave.
 Run `rpn-reckoner --help` for the options, or `rpn-reckoner --version` for the version.
 
 An example session (the start-up banner is omitted):
@@ -133,7 +159,8 @@ If the output is closed early (for example by `| head -1`), the program stops qu
 ## Development
 
 CI runs the checks below on every pull request.
-The Test job runs on stable and on the MSRV (`rust-version` in `Cargo.toml`).
+The Test job runs on stable and on the MSRV (`rust-version` in `Cargo.toml`),
+and on stable on macOS and Windows.
 The Lint job (rustfmt, Clippy, rustdoc) uses a pinned Rust toolchain,
 set only by `RUST_LINT_TOOLCHAIN` in `.github/workflows/ci.yml`.
 The commands read both versions from those files, so they always match CI.
@@ -187,8 +214,10 @@ Before publishing, the workflow checks that the tag matches the version in `Carg
 that `CHANGELOG.md` has an entry for it, and that the tagged commit is on `main`.
 It then runs the tests and `cargo publish --dry-run`,
 and only then requests a short-lived token and publishes.
-After the crate is published, a second job creates a GitHub release for the tag,
-using the version's `CHANGELOG.md` entry as the release notes.
+The binaries for each platform are built first, by `.github/workflows/binaries.yml`;
+if one fails to build, nothing is published, and the failed jobs can be re-run from the Actions tab.
+After the crate is published, the last job creates a GitHub release for the tag,
+using the version's `CHANGELOG.md` entry as the release notes, and attaches the binaries.
 
 ## Directory Structure
 
@@ -199,8 +228,10 @@ using the version's `CHANGELOG.md` entry as the release notes.
 │   ├── dependabot.yml
 │   ├── scripts
 │   │   ├── check-release.sh
+│   │   ├── package-binary.sh
 │   │   └── release-notes.sh
 │   └── workflows
+│       ├── binaries.yml
 │       ├── ci.yml
 │       └── release.yml
 ├── .gitignore

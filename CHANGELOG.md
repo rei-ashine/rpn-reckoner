@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Added `eval_located`, which works like `eval` but returns a `LocatedError` with the byte range
+  of the token that failed. `eval` and `Error` keep their types, so existing code is not affected.
+- The message of `Error::InvalidToken` is now `Invalid token: x` instead of `Invalid operator: x`,
+  because the token may also be a mistyped number such as `1_000`.
+  The `Error` type is unchanged; only code that compares the message text is affected.
+- REPL: on Windows, the banner and `--help` name Ctrl-Z and Enter, not Ctrl-D, as the keys that end the input.
+- CI also runs the tests on macOS and Windows.
+- Releases: GitHub releases now include prebuilt binaries for Linux, macOS and Windows,
+  with their SHA-256 checksums in `SHA256SUMS`.
+
 ## 2.2.1 (2026-12-25)
 
 - Command line: closing the output early (for example `| head -1`) now ends the program quietly.

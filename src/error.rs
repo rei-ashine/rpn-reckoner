@@ -1,4 +1,5 @@
 use std::fmt;
+use std::ops::Range;
 
 /// An error returned by [`eval`](crate::eval).
 ///
@@ -36,7 +37,7 @@ impl fmt::Display for Error {
             Error::NotEnoughOperands { operator } => {
                 write!(f, "Not enough operands for operator '{operator}'")
             }
-            Error::InvalidToken(token) => write!(f, "Invalid operator: {token}"),
+            Error::InvalidToken(token) => write!(f, "Invalid token: {token}"),
             Error::NonFiniteNumber(token) => write!(f, "Not a finite number: {token}"),
             Error::NonFiniteResult { operator } => {
                 write!(f, "Result of operator '{operator}' is not a finite number")
@@ -51,3 +52,32 @@ impl fmt::Display for Error {
 }
 
 impl std::error::Error for Error {}
+
+/// An error returned by [`eval_located`](crate::eval_located): an [`Error`] and its position.
+///
+/// The [`Display`](fmt::Display) output is that of the [`Error`], without the position.
+#[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
+pub struct LocatedError {
+    /// What went wrong.
+    pub error: Error,
+    /// The byte range, in the expression, of the token that failed.
+    ///
+    /// `None` if the error belongs to the expression as a whole:
+    /// [`Error::NoResult`] and [`Error::TooManyValues`].
+    pub span: Option<Range<usize>>,
+}
+
+impl fmt::Display for LocatedError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.error.fmt(f)
+    }
+}
+
+impl std::error::Error for LocatedError {}
+
+impl From<LocatedError> for Error {
+    fn from(located: LocatedError) -> Self {
+        located.error
+    }
+}

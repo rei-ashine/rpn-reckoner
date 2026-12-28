@@ -44,6 +44,20 @@ jobs:
       - run: rustup toolchain install "${{ steps.toolchain.outputs.version }}" --profile minimal
       - run: cargo +"${{ steps.toolchain.outputs.version }}" test
 
+  # The command-line tool depends on the platform (terminal detection, pipes,
+  # arguments), so also run the tests on the other systems it is built for
+  test-os:
+    name: Test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: rustup toolchain install stable --profile minimal
+      - run: cargo +stable test
+
   lint:
     name: Lint
     runs-on: ubuntu-latest

@@ -1,12 +1,21 @@
 use std::io::{self, BufRead, IsTerminal, Write};
 use std::process::ExitCode;
 
-const USAGE: &str = "\
+/// The keys that end the input in a terminal
+const END_OF_INPUT: &str = if cfg!(windows) {
+    "Ctrl-Z and Enter"
+} else {
+    "Ctrl-D"
+};
+
+fn usage() -> String {
+    format!(
+        "\
 Usage: rpn-reckoner [OPTIONS] [EXPRESSION...]
 
 With no EXPRESSION, starts an interactive Reverse Polish Notation calculator.
 Type an expression such as `3 2 +` and press Enter.
-Type q, quit or exit (or press Ctrl-D) to leave.
+Type q, quit or exit (or press {END_OF_INPUT}) to leave.
 
 With an EXPRESSION, evaluates it, prints the result and exits.
 Quote it so that the shell does not expand `*`:
@@ -19,10 +28,14 @@ Options:
   -h, --help     Print this help and exit
   -V, --version  Print the version and exit
 
-Exit status: 0 on success, 1 if an expression fails, 2 for an unknown option.";
+Exit status: 0 on success, 1 if an expression fails, 2 for an unknown option."
+    )
+}
 
 // ASCII art in the colossal figlet font
-const BANNER: &str = r#"
+fn banner() -> String {
+    format!(
+        r#"
 #########################################
 #### Reverse Polish Notation Reckoner ###
 #########################################
@@ -37,8 +50,10 @@ const BANNER: &str = r#"
 888   T88b     888            888    Y888
 
 #########################################
-Type: q, quit or exit<Enter> (or Ctrl-D) to leave.
-"#;
+Type: q, quit or exit<Enter> (or {END_OF_INPUT}) to leave.
+"#
+    )
+}
 
 /// What the command-line arguments ask the program to do
 #[derive(Debug, PartialEq)]
@@ -106,7 +121,7 @@ fn run() -> io::Result<ExitCode> {
     match parse_args(&args) {
         Command::Lines => {}
         Command::Help => {
-            writeln!(stdout, "{USAGE}")?;
+            writeln!(stdout, "{}", usage())?;
             return Ok(ExitCode::SUCCESS);
         }
         Command::Version => {
@@ -128,7 +143,8 @@ fn run() -> io::Result<ExitCode> {
         Command::Unknown(arg) => {
             writeln!(
                 stderr,
-                "rpn-reckoner: unexpected argument '{arg}'\n\n{USAGE}"
+                "rpn-reckoner: unexpected argument '{arg}'\n\n{}",
+                usage()
             )?;
             return Ok(ExitCode::from(2));
         }
@@ -144,7 +160,7 @@ fn run() -> io::Result<ExitCode> {
         });
     }
 
-    writeln!(stdout, "{BANNER}")?;
+    writeln!(stdout, "{}", banner())?;
     repl(&mut stdin.lock(), &mut stdout)?;
     Ok(ExitCode::SUCCESS)
 }
@@ -205,7 +221,7 @@ fn repl(input: &mut impl BufRead, output: &mut impl Write) -> io::Result<()> {
 
         line.clear();
         if input.read_until(b'\n', &mut line)? == 0 {
-            // End of input (Ctrl-D): end the prompt line before leaving
+            // End of input (e.g. Ctrl-D): end the prompt line before leaving
             writeln!(output)?;
             break;
         }
