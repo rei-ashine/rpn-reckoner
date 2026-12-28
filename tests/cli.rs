@@ -76,7 +76,7 @@ fn test_piped_lines() {
     assert_eq!(stdout(&output), "3\n1.4142135623730951\n1e25\n");
     assert_eq!(
         stderr(&output),
-        "rpn-reckoner: line 4: Invalid operator: bad\n"
+        "rpn-reckoner: line 4: Invalid token: bad\n"
     );
 
     let output = run(&[], b"1 2 +\n");

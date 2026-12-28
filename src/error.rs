@@ -36,7 +36,7 @@ impl fmt::Display for Error {
             Error::NotEnoughOperands { operator } => {
                 write!(f, "Not enough operands for operator '{operator}'")
             }
-            Error::InvalidToken(token) => write!(f, "Invalid operator: {token}"),
+            Error::InvalidToken(token) => write!(f, "Invalid token: {token}"),
             Error::NonFiniteNumber(token) => write!(f, "Not a finite number: {token}"),
             Error::NonFiniteResult { operator } => {
                 write!(f, "Result of operator '{operator}' is not a finite number")

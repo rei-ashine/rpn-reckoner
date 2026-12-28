@@ -153,7 +153,7 @@ fn test_error_messages() {
     );
     assert_eq!(
         Error::InvalidToken("a".to_string()).to_string(),
-        "Invalid operator: a"
+        "Invalid token: a"
     );
     assert_eq!(
         Error::NonFiniteNumber("inf".to_string()).to_string(),

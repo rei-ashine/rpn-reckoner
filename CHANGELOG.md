@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- The message of `Error::InvalidToken` is now `Invalid token: x` instead of `Invalid operator: x`,
+  because the token may also be a mistyped number such as `1_000`.
+  The `Error` type is unchanged; only code that compares the message text is affected.
+
 ## 2.2.1 (2026-12-25)
 
 - Command line: closing the output early (for example `| head -1`) now ends the program quietly.
