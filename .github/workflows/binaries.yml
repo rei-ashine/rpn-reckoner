@@ -1,0 +1,58 @@
+name: Binaries
+
+# Builds the command-line tool for each supported platform.
+# Called by release.yml, and run on pull requests that change how it is built.
+on:
+  workflow_call:
+  pull_request:
+    paths:
+      - .github/workflows/binaries.yml
+      - .github/workflows/release.yml
+      - .github/scripts/package-binary.sh
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # musl binaries are static, so they run on any Linux distribution
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl }
+          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl }
+          - { os: macos-latest, target: aarch64-apple-darwin }
+          # Cross-compiled on an Apple silicon runner, so it is not run here
+          - { os: macos-latest, target: x86_64-apple-darwin, cross: true }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+      - run: bash .github/scripts/package-binary.sh ${{ matrix.target }}
+      - name: Run the packaged binary
+        if: ${{ !matrix.cross }}
+        run: |
+          cd "$RUNNER_TEMP"
+          case "${{ matrix.target }}" in
+            *-windows-*) 7z x -bso0 "$GITHUB_WORKSPACE"/dist/*.zip ;;
+            *) tar -xzf "$GITHUB_WORKSPACE"/dist/*.tar.gz ;;
+          esac
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' "$GITHUB_WORKSPACE/Cargo.toml" | head -n 1)
+          test "$(rpn-reckoner-v*/rpn-reckoner --version)" = "rpn-reckoner $version"
+          test "$(rpn-reckoner-v*/rpn-reckoner '3 4 *')" = 12
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: binary-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error

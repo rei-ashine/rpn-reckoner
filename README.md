@@ -74,6 +74,19 @@ cargo install rpn-reckoner
 rpn-reckoner
 ```
 
+Without Rust, download a prebuilt binary from the
+[releases page](https://github.com/rei-ashine/rpn-reckoner/releases) (from the first release after 2.2.1),
+unpack it, and put `rpn-reckoner` in a directory on your `PATH`:
+
+| System | File name ends with |
+|---|---|
+| Linux (x86-64 / Arm) | `x86_64-unknown-linux-musl.tar.gz` / `aarch64-unknown-linux-musl.tar.gz` |
+| macOS (Apple silicon / Intel) | `aarch64-apple-darwin.tar.gz` / `x86_64-apple-darwin.tar.gz` |
+| Windows (x86-64) | `x86_64-pc-windows-msvc.zip` |
+
+`SHA256SUMS` lists the checksums. The binaries are not signed, so macOS may refuse to open one
+downloaded with a browser; `xattr -d com.apple.quarantine rpn-reckoner` allows it.
+
 Alternatively, clone this repository and run the command `cargo run` in the terminal.
 
 ```bash
@@ -188,8 +201,10 @@ Before publishing, the workflow checks that the tag matches the version in `Carg
 that `CHANGELOG.md` has an entry for it, and that the tagged commit is on `main`.
 It then runs the tests and `cargo publish --dry-run`,
 and only then requests a short-lived token and publishes.
-After the crate is published, a second job creates a GitHub release for the tag,
-using the version's `CHANGELOG.md` entry as the release notes.
+The binaries for each platform are built first, by `.github/workflows/binaries.yml`;
+if one fails to build, nothing is published.
+After the crate is published, the last job creates a GitHub release for the tag,
+using the version's `CHANGELOG.md` entry as the release notes, and attaches the binaries.
 
 ## Directory Structure
 
@@ -200,8 +215,10 @@ using the version's `CHANGELOG.md` entry as the release notes.
 │   ├── dependabot.yml
 │   ├── scripts
 │   │   ├── check-release.sh
+│   │   ├── package-binary.sh
 │   │   └── release-notes.sh
 │   └── workflows
+│       ├── binaries.yml
 │       ├── ci.yml
 │       └── release.yml
 ├── .gitignore

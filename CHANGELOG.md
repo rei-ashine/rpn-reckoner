@@ -7,6 +7,8 @@
   The `Error` type is unchanged; only code that compares the message text is affected.
 - REPL: on Windows, the banner and `--help` name Ctrl-Z and Enter, not Ctrl-D, as the keys that end the input.
 - CI also runs the tests on macOS and Windows.
+- Releases: GitHub releases now include prebuilt binaries for Linux, macOS and Windows,
+  with their SHA-256 checksums in `SHA256SUMS`.
 
 ## 2.2.1 (2026-12-25)
 
