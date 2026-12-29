@@ -88,7 +88,7 @@ rpn-reckoner
 ```
 
 Without Rust, download a prebuilt binary from the
-[releases page](https://github.com/rei-ashine/rpn-reckoner/releases) (from the first release after 2.2.1),
+[releases page](https://github.com/rei-ashine/rpn-reckoner/releases) (2.3.0 or later),
 unpack it, and put `rpn-reckoner` in a directory on your `PATH`:
 
 | System | File name ends with |
